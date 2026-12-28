@@ -1,4 +1,68 @@
 #!/usr/bin/env bash
 set -euo pipefail
-cd "$(dirname "$0")"
-/usr/bin/time -p node "${RUNTIME_DIR:?}/scripts/default-start.mjs"
+
+PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$PROJECT_DIR"
+DIST_DIR="$PROJECT_DIR/dist"
+PORT="${PORT:-3000}"
+OPENCODE_WEB_DIR="${OPENCODE_WEB_DIR:-/home/runner/work/_temp/omgithub-web}"
+export PORT
+
+run() { /usr/bin/time -p "$@"; }
+run mkdir -p "$DIST_DIR" "$OPENCODE_WEB_DIR"
+
+# Build a static site when the project provides a package build; otherwise preserve
+# existing static files and seed a playable fallback for an otherwise empty project.
+if [[ -f "$PROJECT_DIR/package.json" ]]; then
+  if [[ -f "$PROJECT_DIR/package-lock.json" ]]; then
+    run npm ci --no-audit --no-fund
+  else
+    run npm install --no-audit --no-fund
+  fi
+  if run node -e "const p=require('./package.json');process.exit(p.scripts?.build?0:1)"; then
+    run npm run build
+  fi
+  if [[ ! -f "$DIST_DIR/index.html" && -f "$PROJECT_DIR/index.html" ]]; then
+    run cp "$PROJECT_DIR/index.html" "$DIST_DIR/index.html"
+  fi
+elif [[ ! -f "$DIST_DIR/index.html" && -f "$PROJECT_DIR/index.html" ]]; then
+  run cp "$PROJECT_DIR/index.html" "$DIST_DIR/index.html"
+fi
+
+if [[ ! -f "$DIST_DIR/index.html" ]]; then
+  run bash -c 'cat > "$1"' _ "$DIST_DIR/index.html" <<'HTML'
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101114"><title>CRASH BASH — Demolition Derby</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800;900&family=DM+Mono:wght@400;500&display=swap');
+:root{color-scheme:dark;--acid:#d6ff3f;--ink:#101114;--muted:#87898e;--line:#303238}*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 20%,#292b2e 0,#17181b 48%,#101114 100%);color:#f4f3ed;font-family:'DM Mono',monospace}.shell{width:min(1160px,100%);margin:auto;padding:28px 30px 24px}.top{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:18px}.brand{font:800 16px 'Barlow Condensed',sans-serif;letter-spacing:.12em}.brand i{font-style:normal;color:var(--acid)}.season{font-size:10px;color:var(--muted);letter-spacing:.13em}.hero{display:flex;justify-content:space-between;align-items:end;padding:26px 0 20px;gap:12px}.eyebrow{font-size:10px;letter-spacing:.24em;color:var(--acid);margin:0 0 5px}.title{font:900 clamp(42px,8vw,82px)/.8 'Barlow Condensed',sans-serif;letter-spacing:-.025em;margin:0;text-transform:uppercase}.title span{color:var(--acid)}.tag{font-size:9px;letter-spacing:.1em;color:var(--muted);text-align:right;line-height:1.7}.board{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:14px}.stage{position:relative;overflow:hidden;border:1px solid #494b4e;background:#17191a;box-shadow:0 20px 70px #0007}.stage:after{content:'';position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 0 5px #090a0b55,inset 0 0 60px #0007}.stage canvas{display:block;width:100%;height:auto;aspect-ratio:800/480;touch-action:none}.side{display:flex;flex-direction:column;gap:12px}.card{border:1px solid var(--line);padding:16px;background:#1a1b1e}.label{font-size:9px;color:var(--muted);letter-spacing:.16em}.value{font:700 33px 'Barlow Condensed',sans-serif;margin-top:3px}.value small{font:10px 'DM Mono',monospace;color:var(--muted);margin-left:5px}.meter{height:5px;background:#393a3d;margin-top:9px}.meter i{height:100%;width:100%;display:block;background:var(--acid);transition:width .2s}.callout{font-size:10px;color:#b9bab8;line-height:1.8}.callout b{color:#f5f4ed;font-weight:500}.start{margin-top:auto;border:0;background:var(--acid);color:#14160d;padding:15px 12px;font:800 20px 'Barlow Condensed',sans-serif;letter-spacing:.13em;cursor:pointer;transition:transform .15s,background .15s}.start:hover{transform:translateY(-2px);background:#e5ff83}.start:focus-visible{outline:2px solid white;outline-offset:3px}.keys{display:flex;gap:5px;flex-wrap:wrap;margin-top:10px}.key{border:1px solid #55575a;padding:3px 6px;font-size:9px;color:#ddd}.bottom{display:flex;justify-content:space-between;gap:12px;padding-top:16px;color:var(--muted);font-size:9px;letter-spacing:.08em}.bottom span:last-child{text-align:right}.touch{display:none;grid-template-columns:repeat(3,48px);grid-template-rows:repeat(2,42px);gap:4px;justify-content:center;margin:10px auto 0}.touch button{border:1px solid #555;background:#232528;color:var(--acid);font-size:16px;touch-action:none}.touch .up{grid-column:2}.touch .left{grid-column:1;grid-row:2}.touch .down{grid-column:2;grid-row:2}.touch .right{grid-column:3;grid-row:2}
+@media(max-width:760px){.shell{padding:18px 14px}.season{font-size:8px}.hero{padding:22px 0 15px}.board{grid-template-columns:1fr;gap:9px}.side{display:grid;grid-template-columns:1fr 1fr;gap:8px}.card{padding:10px 12px}.value{font-size:25px}.callout{font-size:9px}.start{grid-column:1/-1;margin:0;padding:11px}.touch{display:grid}.bottom{font-size:8px}.tag{font-size:8px}}
+</style></head><body><main class="shell"><header class="top"><div class="brand">GARAGE <i>09</i> / ARCADE DIVISION</div><div class="season">NO RULES. JUST RUBBER &amp; STEEL.</div></header><section class="hero"><div><p class="eyebrow">AFTER-HOURS CHALLENGE / 01</p><h1 class="title">CRASH <span>BASH</span></h1></div><div class="tag">DEMOLITION DERBY<br>LAST ONE ROLLING WINS</div></section><section class="board"><div><div class="stage"><canvas id="game" width="800" height="480" aria-label="Top-down demolition derby game"></canvas></div><div class="touch" aria-label="Touch driving controls"><button class="up" data-key="ArrowUp">▲</button><button class="left" data-key="ArrowLeft">◀</button><button class="down" data-key="ArrowDown">▼</button><button class="right" data-key="ArrowRight">▶</button></div></div><aside class="side"><div class="card"><div class="label">TIME IN THE PIT</div><div id="time" class="value">45<small>SEC</small></div><div class="meter"><i id="health"></i></div></div><div class="card"><div class="label">SCRAP COLLECTED</div><div id="score" class="value">0000<small>PTS</small></div></div><div class="card callout"><b>HOW TO SURVIVE</b><br>Drive hard. Grab the glowing scrap. Don't let the other cars turn you into one.<div class="keys"><span class="key">W</span><span class="key">A</span><span class="key">S</span><span class="key">D</span><span style="font-size:9px;color:#999;padding:3px">OR</span><span class="key">↑ ← ↓ →</span></div></div><button id="start" class="start">START YOUR ENGINE</button></aside></section><footer class="bottom"><span>ONE ARENA. ENDLESS BAD DECISIONS.</span><span>TIP: RAMMING IS A VALID STRATEGY.</span></footer></main>
+<script>
+(()=>{const c=document.querySelector('#game'),x=c.getContext('2d'),start=document.querySelector('#start'),scoreEl=document.querySelector('#score'),timeEl=document.querySelector('#time'),healthEl=document.querySelector('#health');let active=false,score=0,left=45,last=0,player={x:400,y:340,vx:0,vy:0,angle:-Math.PI/2,hp:100},bots=[],scrap=[],keys=new Set(),raf=0;const rand=(a,b)=>a+Math.random()*(b-a);function reset(){score=0;left=45;player={x:400,y:340,vx:0,vy:0,angle:-Math.PI/2,hp:100};bots=Array.from({length:5},(_,i)=>({x:rand(130,670),y:rand(110,290),vx:rand(-1.3,1.3),vy:rand(-1.3,1.3),angle:rand(0,6.28),h:rand(0,360),hit:0}));scrap=Array.from({length:13},()=>({x:rand(90,710),y:rand(75,405),r:rand(0,6.28)}));last=performance.now();active=true;start.textContent='RESTART RUN';cancelAnimationFrame(raf);raf=requestAnimationFrame(loop)}function drawCar(car,color,glow=false){x.save();x.translate(car.x,car.y);x.rotate(car.angle);if(glow){x.shadowColor='#d6ff3f';x.shadowBlur=15}x.fillStyle='#08090a';x.fillRect(-18,-12,39,7);x.fillRect(-18,6,39,7);x.fillStyle=color;x.beginPath();x.moveTo(20,0);x.lineTo(9,-12);x.lineTo(-14,-11);x.lineTo(-20,-6);x.lineTo(-20,6);x.lineTo(-14,11);x.lineTo(9,12);x.closePath();x.fill();x.fillStyle=glow?'#eaffaa':'#d7d9d3';x.fillRect(-5,-7,11,14);x.fillStyle='#171819';x.fillRect(13,-6,4,12);x.restore()}function arena(){x.fillStyle='#272a2a';x.fillRect(0,0,800,480);x.strokeStyle='#303333';x.lineWidth=1;for(let i=0;i<800;i+=38){x.beginPath();x.moveTo(i,0);x.lineTo(i,480);x.stroke()}for(let i=0;i<480;i+=38){x.beginPath();x.moveTo(0,i);x.lineTo(800,i);x.stroke()}x.fillStyle='#3b3d3b';x.fillRect(28,28,744,424);x.fillStyle='#242727';x.fillRect(43,43,714,394);x.strokeStyle='#b9bd8e';x.setLineDash([12,12]);x.lineWidth=2;x.strokeRect(54,54,692,372);x.setLineDash([]);x.strokeStyle='#474a48';x.lineWidth=2;for(let i=0;i<4;i++){x.beginPath();x.arc(400,240,52+i*12,0,Math.PI*2);x.stroke()}x.fillStyle='#a5a795';x.font='bold 11px monospace';x.fillText('PIT 09',65,72);x.fillText('DEMOLITION ZONE',630,420);x.fillStyle='#777b70';for(let i=0;i<12;i++){x.fillRect(76+i*57,59,25,3);x.fillRect(76+i*57,418,25,3)}}function loop(now){if(!active)return;let dt=Math.min(.04,(now-last)/1000);last=now;left-=dt;if(left<=0){left=0;active=false;start.textContent='RUN IT BACK';}let up=keys.has('ArrowUp')||keys.has('w')||keys.has('W'),dn=keys.has('ArrowDown')||keys.has('s')||keys.has('S'),lt=keys.has('ArrowLeft')||keys.has('a')||keys.has('A'),rt=keys.has('ArrowRight')||keys.has('d')||keys.has('D');player.angle+=(rt-lt)*3.1*dt;let thrust=(up?1:0)-(dn?.7:0);player.vx+=Math.cos(player.angle)*thrust*220*dt;player.vy+=Math.sin(player.angle)*thrust*220*dt;player.vx*=Math.pow(.985,dt*60);player.vy*=Math.pow(.985,dt*60);let speed=Math.hypot(player.vx,player.vy);if(speed>190){player.vx*=190/speed;player.vy*=190/speed}player.x+=player.vx*dt;player.y+=player.vy*dt;if(player.x<65||player.x>735){player.vx*=-.75;player.hp-=2;player.x=Math.max(65,Math.min(735,player.x))}if(player.y<65||player.y>415){player.vy*=-.75;player.hp-=2;player.y=Math.max(65,Math.min(415,player.y))}for(const b of bots){b.x+=b.vx*60*dt;b.y+=b.vy*60*dt;b.angle=Math.atan2(b.vy,b.vx);if(b.x<75||b.x>725)b.vx*=-1;if(b.y<75||b.y>405)b.vy*=-1;if(Math.hypot(b.x-player.x,b.y-player.y)<32){let a=Math.atan2(player.y-b.y,player.x-b.x);player.vx+=Math.cos(a)*110;player.vy+=Math.sin(a)*110;player.hp-=12*dt;b.vx-=Math.cos(a)*.35;b.vy-=Math.sin(a)*.35}}for(let i=scrap.length-1;i>=0;i--)if(Math.hypot(scrap[i].x-player.x,scrap[i].y-player.y)<26){scrap.splice(i,1);score+=100;scrap.push({x:rand(85,715),y:rand(85,395),r:rand(0,6.28)})}if(player.hp<=0){player.hp=0;active=false;start.textContent='RETRY THE DERBY'}arena();for(const s of scrap){x.save();x.translate(s.x,s.y);x.rotate(s.r+now*.001);x.shadowColor='#d6ff3f';x.shadowBlur=13;x.fillStyle='#d6ff3f';x.beginPath();x.moveTo(0,-8);x.lineTo(7,0);x.lineTo(0,8);x.lineTo(-7,0);x.fill();x.restore()}bots.forEach((b,i)=>drawCar(b,`hsl(${b.h} 65% 51%)`));drawCar(player,'#d6ff3f',true);x.fillStyle='#e7e7e1';x.font='11px monospace';x.fillText('DRIVER 01',player.x-28,player.y-24);scoreEl.innerHTML=String(score).padStart(4,'0')+'<small>PTS</small>';timeEl.innerHTML=Math.ceil(left).toString().padStart(2,'0')+'<small>SEC</small>';healthEl.style.width=player.hp+'%';healthEl.style.background=player.hp<30?'#ff5252':'#d6ff3f';if(active)raf=requestAnimationFrame(loop);else{x.fillStyle='#101114bd';x.fillRect(0,0,800,480);x.textAlign='center';x.fillStyle='#d6ff3f';x.font='900 48px sans-serif';x.fillText(player.hp<=0?'WRECKED':'TIME!',400,220);x.fillStyle='#f4f3ed';x.font='15px monospace';x.fillText('SCORE  '+String(score).padStart(4,'0')+' PTS',400,255);x.textAlign='left'}}function key(e,on){if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();on?keys.add(e.key):keys.delete(e.key)}window.addEventListener('keydown',e=>key(e,true));window.addEventListener('keyup',e=>key(e,false));document.querySelectorAll('.touch button').forEach(b=>{const k=b.dataset.key;b.addEventListener('pointerdown',e=>{e.preventDefault();keys.add(k)});['pointerup','pointercancel','pointerleave'].forEach(ev=>b.addEventListener(ev,()=>keys.delete(k)))});start.addEventListener('click',reset);arena();x.fillStyle='#d6ff3f';x.font='900 27px sans-serif';x.textAlign='center';x.fillText('ENTER THE DERBY',400,222);x.fillStyle='#ddd';x.font='13px monospace';x.fillText('COLLECT SCRAP  /  DODGE THE PACK  /  SURVIVE 45 SECONDS',400,252);x.textAlign='left';drawCar({x:400,y:320,angle:-Math.PI/2},'#d6ff3f',true)})();
+</script></body></html>
+HTML
+fi
+
+run node -e 'const fs=require("node:fs"),path=require("node:path");const project=process.cwd(),directory=path.resolve("dist"),metadata=path.join(process.env.OPENCODE_WEB_DIR,"deployment-output.json");fs.mkdirSync(path.dirname(metadata),{recursive:true});fs.writeFileSync(metadata,JSON.stringify({project,directory}))'
+
+# Node's built-in server keeps the launcher attached to the foreground process.
+run node --input-type=module - "$DIST_DIR" <<'SERVER'
+import { createServer } from 'node:http';
+import { createReadStream, statSync } from 'node:fs';
+import { resolve, extname, join } from 'node:path';
+const root = resolve(process.argv[2]);
+const mime = { '.html':'text/html; charset=utf-8', '.js':'text/javascript; charset=utf-8', '.css':'text/css; charset=utf-8', '.json':'application/json', '.svg':'image/svg+xml', '.png':'image/png', '.jpg':'image/jpeg' };
+const server = createServer((req, res) => {
+  try {
+    const pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+    const filePath = resolve(root, `.${pathname}`);
+    if (filePath !== root && !filePath.startsWith(root + '/')) { res.writeHead(403); res.end('Forbidden'); return; }
+    const file = statSync(filePath).isDirectory() ? join(filePath, 'index.html') : filePath;
+    res.setHeader('Content-Type', mime[extname(file)] || 'application/octet-stream');
+    res.setHeader('Cache-Control', 'no-store');
+    createReadStream(file).on('error', () => { if (!res.headersSent) res.writeHead(404); res.end('Not found'); }).pipe(res);
+  } catch { res.writeHead(404); res.end('Not found'); }
+});
+server.listen(Number(process.env.PORT || 3000), '0.0.0.0', () => console.log(`Serving ${root} on port ${process.env.PORT || 3000}`));
+SERVER
